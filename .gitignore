@@ -10,6 +10,9 @@ public/lenses/cyber-visor.openlens
 public/lenses/halo-crown.openlens
 public/lenses/forensic-audit-grid.openlens
 
+# Local Claude Code instructions
+CLAUDE.md
+
 # Logs and editor/OS files
 *.log
 .DS_Store
