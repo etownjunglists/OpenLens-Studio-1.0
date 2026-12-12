@@ -1,0 +1,28 @@
+name: Community Lens Submission
+description: Propose a new .openlens filter for the Community Starter Gallery
+title: "[Lens]: "
+labels: ["community-lens"]
+body:
+  - type: input
+    id: lens-name
+    attributes:
+      label: Lens Name
+      placeholder: e.g., Retro Pixel Shades
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description & Capabilities
+      description: Briefly describe what the lens does and confirm whether it modifies facial geometry.
+    validations:
+      required: true
+  - type: checkboxes
+    id: license-check
+    attributes:
+      label: Open-Source & Safety Verification
+      options:
+        - label: I own or hold an open license (CC0, CC-BY, MIT, Apache-2.0) for all 3D models and textures.
+          required: true
+        - label: This lens does not impersonate a real living person or obscure C2PA forensic watermarks.
+          required: true
