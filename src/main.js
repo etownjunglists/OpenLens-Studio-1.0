@@ -1,4 +1,10 @@
 import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
+// MediaPipe's WASM runtime, taken from the installed package so it is served
+// from this site (no CDN) and always matches the JS API version above.
+import simdLoaderUrl from '@mediapipe/tasks-vision/vision_wasm_internal.js?url';
+import simdBinaryUrl from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?url';
+import nosimdLoaderUrl from '@mediapipe/tasks-vision/vision_wasm_nosimd_internal.js?url';
+import nosimdBinaryUrl from '@mediapipe/tasks-vision/vision_wasm_nosimd_internal.wasm?url';
 import JSZip from 'jszip';
 import { ARRenderer } from './engine/renderer.js';
 import { ForensicReverser } from './forensics/reverser.js';
@@ -29,7 +35,9 @@ const reverser = new ForensicReverser();
 let faceLandmarker;
 
 async function init() {
-  const vision = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+  const vision = (await FilesetResolver.isSimdSupported())
+    ? { wasmLoaderPath: simdLoaderUrl, wasmBinaryPath: simdBinaryUrl }
+    : { wasmLoaderPath: nosimdLoaderUrl, wasmBinaryPath: nosimdBinaryUrl };
   faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
     baseOptions: {
       modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'
