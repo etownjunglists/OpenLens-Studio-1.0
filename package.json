@@ -1,6 +1,6 @@
 {
   "name": "openlens-studio",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "description": "Open-source, accessible AR lens runtime and forensic reversal suite.",
   "license": "Apache-2.0",
