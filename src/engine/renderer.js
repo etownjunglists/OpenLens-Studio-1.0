@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
+// Face-mesh landmarks at the left and right edge of the face.
+const FACE_EDGE_LEFT = 234;
+const FACE_EDGE_RIGHT = 454;
+// Lens geometry is authored for a face this wide, in scene units (about a
+// quarter of the frame). The lens is scaled by measured width / this value.
+const REFERENCE_FACE_WIDTH = 0.55;
+
 export class ARRenderer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -23,6 +30,7 @@ export class ARRenderer {
     this.gltfLoader = new GLTFLoader();
     this.customShaderMaterial = null;
     this.clock = new THREE.Clock();
+    this.faceMatrix = new THREE.Matrix4();
     this.buildDefaultVisor();
   }
 
@@ -112,14 +120,32 @@ export class ARRenderer {
 
     const anchor = manifest?.anchors?.[0] ?? {};
     const anchorIdx = anchor.landmarkIndex ?? 168;
-    const point = landmarks[0][anchorIdx];
+    const face = landmarks[0];
+    const point = face[anchorIdx];
 
-    this.anchorGroup.position.set((point.x - 0.5) * -2.2, -(point.y - 0.5) * 1.65, -point.z * 2);
+    // Size of the camera's view at the z = 0 plane, where the lens is placed.
+    const viewHeight = 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * this.camera.position.z;
+    const viewWidth = viewHeight * this.camera.aspect;
+
+    // Landmarks are normalized image coordinates: x grows right, y grows down.
+    // Staying on the z = 0 plane makes the anchor project exactly onto the landmark.
+    this.anchorGroup.position.set((point.x - 0.5) * viewWidth, -(point.y - 0.5) * viewHeight, 0);
+
+    // Follow the face as it moves nearer or farther. Landmark z uses the same
+    // scale as x, so this 3D width holds up when the head turns.
+    const left = face[FACE_EDGE_LEFT];
+    const right = face[FACE_EDGE_RIGHT];
+    const faceWidth = Math.hypot(
+      (right.x - left.x) * viewWidth,
+      (right.y - left.y) * viewHeight,
+      (right.z - left.z) * viewWidth
+    );
+    this.anchorGroup.scale.setScalar(faceWidth / REFERENCE_FACE_WIDTH);
 
     if (matrixData && matrixData.length === 16) {
-      const m = new THREE.Matrix4().fromArray(matrixData);
-      const rot = new THREE.Euler().setFromRotationMatrix(m);
-      this.anchorGroup.rotation.set(-rot.x, -rot.y, rot.z);
+      // MediaPipe's face matrix uses the same axes as the Three.js camera
+      // (x right, y up, looking down -z), so its rotation applies unchanged.
+      this.anchorGroup.quaternion.setFromRotationMatrix(this.faceMatrix.fromArray(matrixData));
     }
 
     const offset = anchor.offset ?? [0, 0, 0];
