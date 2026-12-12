@@ -1,0 +1,22 @@
+{
+  "name": "openlens-studio",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Open-source, accessible AR lens runtime and forensic reversal suite.",
+  "license": "Apache-2.0",
+  "scripts": {
+    "generate-lenses": "node scripts/build-starter-pack.js",
+    "convert-lsproj": "node scripts/convert-lsproj.js",
+    "prebuild": "npm run generate-lenses",
+    "dev": "npm run generate-lenses && vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^0.10.14",
+    "jszip": "^3.10.1",
+    "three": "^0.169.0"
+  },
+  "devDependencies": {
+    "vite": "^5.4.8"
+  }
+}

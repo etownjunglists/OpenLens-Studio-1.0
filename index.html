@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenLens Studio — Open AR & Forensic Reversal</title>
+  <style>
+    :root { --bg: #0f1115; --panel: #1a1d24; --text: #f3f4f6; --accent: #38bdf8; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); display: flex; height: 100vh; }
+    aside { width: 350px; background: var(--panel); padding: 1.25rem; display: flex; flex-direction: column; gap: 0.85rem; border-right: 1px solid #2d323e; overflow-y: auto; }
+    main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
+    .stage { position: relative; width: 640px; height: 480px; background: #000; border-radius: 12px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+    video, canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+    button, input[type="file"] { background: #262b36; color: var(--text); border: 1px solid #3f4656; padding: 0.55rem 0.9rem; border-radius: 6px; cursor: pointer; font-size: 0.85rem; }
+    button.primary { background: var(--accent); color: #000; font-weight: 600; border: none; }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .badge { position: absolute; top: 12px; left: 12px; background: rgba(0,0,0,0.75); padding: 4px 10px; border-radius: 4px; font-size: 0.75rem; border: 1px solid var(--accent); z-index: 10; }
+    textarea { width: 100%; height: 100px; background: #0f1115; color: #a5f3fc; border: 1px solid #3f4656; border-radius: 6px; font-family: monospace; font-size: 0.78rem; padding: 0.5rem; box-sizing: border-box; }
+    hr { border-color: #2d323e; width: 100%; margin: 0.25rem 0; }
+  </style>
+</head>
+<body>
+  <aside aria-label="OpenLens Controls">
+    <h1 style="margin:0; font-size:1.25rem;">OpenLens Studio</h1>
+    <p style="margin:0; font-size:0.82rem; color:#9ca3af;">Open <code>.openlens</code> runtime with C2PA forensic watermarking &amp; reversal.</p>
+
+    <label><strong>Community Starter Gallery</strong></label>
+    <div id="galleryList" role="list" style="display:flex; flex-direction:column; gap:0.45rem;"></div>
+    <hr />
+
+    <label for="lensUpload"><strong>1. Load <code>.openlens</code> File</strong></label>
+    <input type="file" id="lensUpload" accept=".openlens,.zip" aria-label="Upload openlens file" />
+
+    <fieldset style="border: 1px solid #2d323e; border-radius: 6px; padding: 0.7rem; display: flex; flex-direction: column; gap: 0.4rem;">
+      <legend style="font-size: 0.82rem; font-weight: 600; padding: 0 0.4rem;">3D Anchor Alignment</legend>
+      <label style="font-size: 0.75rem; display: flex; justify-content: space-between;">
+        Landmark Anchor:
+        <select id="anchorLandmark" style="background: #0f1115; color: var(--text); border: 1px solid #3f4656; border-radius: 4px;">
+          <option value="168">Nose Bridge (168)</option>
+          <option value="10">Forehead / Crown (10)</option>
+          <option value="4">Nose Tip (4)</option>
+          <option value="152">Chin (152)</option>
+        </select>
+      </label>
+      <label style="font-size: 0.75rem; display: flex; justify-content: space-between;">Scale: <span id="valScale">1.00</span></label>
+      <input type="range" id="sliderScale" min="0.1" max="3.0" step="0.05" value="1.0" />
+      <label style="font-size: 0.75rem; display: flex; justify-content: space-between;">Offset Y (Up/Down): <span id="valOffsetY">0.00</span></label>
+      <input type="range" id="sliderOffsetY" min="-0.6" max="0.6" step="0.01" value="0" />
+      <label style="font-size: 0.75rem; display: flex; justify-content: space-between;">Offset Z (Depth): <span id="valOffsetZ">0.00</span></label>
+      <input type="range" id="sliderOffsetZ" min="-0.5" max="0.5" step="0.01" value="0" />
+      <label style="font-size: 0.75rem; display: flex; justify-content: space-between;">Rotation X (Tilt): <span id="valRotX">0.00</span></label>
+      <input type="range" id="sliderRotX" min="-3.14" max="3.14" step="0.05" value="0" />
+    </fieldset>
+
+    <label for="manifestEditor"><strong>2. Live Lens Manifest</strong></label>
+    <textarea id="manifestEditor" aria-label="Edit lens manifest JSON"></textarea>
+    <button id="exportLensBtn" class="primary">Export <code>.openlens</code> Package</button>
+    <hr />
+
+    <label for="lsprojFolderInput"><strong>Creator Migration (Lens Studio Folder)</strong></label>
+    <p style="margin:0; font-size:0.78rem; color:#9ca3af;">Select your local Lens Studio project folder to convert &amp; download as <code>.openlens</code>.</p>
+    <input type="file" id="lsprojFolderInput" webkitdirectory directory multiple aria-label="Select Lens Studio project folder to convert" />
+    <div id="converterStatus" role="status" aria-live="polite" style="font-size:0.78rem; color:#a5f3fc;"></div>
+    <hr />
+
+    <label for="forensicVideoUpload"><strong>3. Forensic Lens Reversal</strong></label>
+    <p style="margin:0; font-size:0.78rem; color:#9ca3af;">Upload a filtered video to invert geometric warps &amp; inspect watermark hashes.</p>
+    <input type="file" id="forensicVideoUpload" accept="video/*" aria-label="Upload video for forensic reversal" />
+    <button id="toggleReversalBtn">Enable Forensic Reversal Mode</button>
+    <div id="forensicLog" role="status" aria-live="polite" style="font-size:0.78rem; color:#38bdf8;"></div>
+  </aside>
+
+  <main>
+    <div class="stage">
+      <div class="badge" id="transparencyBadge">Transparency: Active | Watermark: Embedded</div>
+      <video id="webcam" autoplay playsinline muted></video>
+      <canvas id="arCanvas"></canvas>
+    </div>
+    <div style="margin-top: 1rem; display: flex; gap: 0.75rem;">
+      <button id="openVirtualCamGuide" aria-haspopup="dialog">Use in Zoom / Discord / OBS</button>
+    </div>
+    <dialog id="virtualCamModal" aria-labelledby="modalTitle" style="background: var(--panel); color: var(--text); border: 1px solid var(--accent); border-radius: 10px; max-width: 480px; padding: 1.5rem;">
+      <h2 id="modalTitle" style="margin-top: 0; font-size: 1.15rem;">Connect OpenLens to Video Calls</h2>
+      <p style="font-size: 0.9rem; color: #d1d5db;">Route OpenLens into Zoom, Discord, Teams, or Google Meet in three free steps:</p>
+      <ol style="font-size: 0.85rem; line-height: 1.6; padding-left: 1.25rem; color: #f3f4f6;">
+        <li>Download and open <strong>OBS Studio</strong> (free &amp; open-source).</li>
+        <li>In OBS, click <strong>+</strong> under Sources and choose <strong>Window Capture</strong> (select this browser window) or <strong>Browser Source</strong> (paste this page URL).</li>
+        <li>Crop to the video stage, click <strong>Start Virtual Camera</strong> in OBS, and select <strong>OBS Virtual Camera</strong> inside your video call app.</li>
+      </ol>
+      <div style="display: flex; justify-content: flex-end; margin-top: 1.25rem;">
+        <button id="closeVirtualCamGuide" class="primary">Got It</button>
+      </div>
+    </dialog>
+  </main>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
