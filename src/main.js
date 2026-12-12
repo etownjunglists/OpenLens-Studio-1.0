@@ -5,6 +5,8 @@ import simdLoaderUrl from '@mediapipe/tasks-vision/vision_wasm_internal.js?url';
 import simdBinaryUrl from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?url';
 import nosimdLoaderUrl from '@mediapipe/tasks-vision/vision_wasm_nosimd_internal.js?url';
 import nosimdBinaryUrl from '@mediapipe/tasks-vision/vision_wasm_nosimd_internal.wasm?url';
+// Face Landmarker model, kept in the repo so the app loads nothing from other hosts.
+import faceModelUrl from './assets/face_landmarker.task?url';
 import JSZip from 'jszip';
 import { ARRenderer } from './engine/renderer.js';
 import { ForensicReverser } from './forensics/reverser.js';
@@ -40,7 +42,7 @@ async function init() {
     : { wasmLoaderPath: nosimdLoaderUrl, wasmBinaryPath: nosimdBinaryUrl };
   faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
     baseOptions: {
-      modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'
+      modelAssetPath: faceModelUrl
     },
     runningMode: 'VIDEO',
     outputFacialTransformationMatrixes: true,
