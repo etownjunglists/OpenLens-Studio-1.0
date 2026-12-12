@@ -6,6 +6,11 @@ import { convertProjectFilesToOpenLens } from './generator/browserConverter.js';
 
 const video = document.getElementById('webcam');
 const canvas = document.getElementById('arCanvas');
+// arCanvas holds the WebGL context, so it can never hand out a 2D context.
+// The watermark and the reversal view need pixel access, so they use this
+// 2D canvas, which sits on top of the stage and shows the final frame.
+const outputCanvas = document.getElementById('outputCanvas');
+const outputCtx = outputCanvas.getContext('2d', { willReadFrequently: true });
 const manifestEditor = document.getElementById('manifestEditor');
 const forensicLog = document.getElementById('forensicLog');
 const converterStatus = document.getElementById('converterStatus');
@@ -36,27 +41,32 @@ async function init() {
 
   const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
   video.srcObject = stream;
-  video.addEventListener('loadeddata', loop);
+  // Once only: loading an evidence video fires loadeddata again, which would
+  // start a second frame loop alongside the first.
+  video.addEventListener('loadeddata', loop, { once: true });
 }
 
 async function loop() {
   if (video.readyState >= 2) {
     const results = faceLandmarker.detectForVideo(video, performance.now());
     if (reverser.active) {
-      const ctx = canvas.getContext('2d');
-      reverser.invertTransform(ctx, video, results.faceLandmarks, currentManifest);
-      const extractedBits = reverser.extractWatermarkBits(canvas);
+      reverser.invertTransform(outputCtx, video, results.faceLandmarks, currentManifest);
+      const extractedBits = reverser.extractWatermarkBits(outputCanvas);
       const expectedHash = await reverser.computeLensHash(manifestEditor.value);
       const isMatch = reverser.verifyHashMatchesWatermark(expectedHash, extractedBits);
       forensicLog.textContent = isMatch
         ? `VERIFIED MATCH: Video watermark matches loaded .openlens (${expectedHash.slice(0, 12)}...)`
         : `Reversal Active | Watermark signature: ${extractedBits.slice(0, 16)}...`;
     } else {
+      // Hash first, so the frame is drawn and watermarked without yielding in between.
+      const hash = await reverser.computeLensHash(manifestEditor.value);
       const matrix = results.facialTransformationMatrixes?.[0]?.data;
       arRenderer.updateFromLandmarks(results.faceLandmarks, currentManifest, matrix);
       arRenderer.render();
-      const hash = await reverser.computeLensHash(manifestEditor.value);
-      reverser.embedWatermark(canvas, hash);
+      // Composite camera frame + lens into the output canvas, then watermark it.
+      outputCtx.drawImage(video, 0, 0, outputCanvas.width, outputCanvas.height);
+      outputCtx.drawImage(canvas, 0, 0, outputCanvas.width, outputCanvas.height);
+      reverser.embedWatermark(outputCanvas, hash);
     }
   }
   requestAnimationFrame(loop);
